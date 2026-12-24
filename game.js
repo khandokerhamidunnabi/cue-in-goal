@@ -463,9 +463,9 @@ function step(dt) {
 const draw = () => gl.render(scene, cam);
 let last = 0, slowFor = 0, seen = 0;
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (raw > 0.5 || raw <= 0) return; if (frameNow) { frameNow = false; if (mode === 'title' || mode === 'over') aimCam(titleCam(), true); }
+  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (raw <= 0) return; if (frameNow) { frameNow = false; if (mode === 'title' || mode === 'over') aimCam(titleCam(), true); }
   step(Math.min(raw, 1 / 20)); draw(); // if the phone struggles, draw fewer pixels
-  if (++seen > 40) { slowFor = raw > 1 / 38 ? slowFor + 1 : Math.max(0, slowFor - 0.5); if (slowFor > 45 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.78); slowFor = 0; seen = 0; if (ratio < 1.3) for (const f of fans) f.count = Math.floor(f.count * 0.7); if (ratio < 1.1) { key.shadow.mapSize.set(1024, 1024); key.shadow.map?.dispose(); key.shadow.map = null; } size(); } }
+  if (raw < 0.5 && ++seen > 40) { slowFor = raw > 1 / 38 ? slowFor + 1 : Math.max(0, slowFor - 0.5); if (slowFor > 45 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.78); slowFor = 0; seen = 0; if (ratio < 1.3) for (const f of fans) f.count = Math.floor(f.count * 0.7); if (ratio < 1.1) { key.shadow.mapSize.set(1024, 1024); key.shadow.map?.dispose(); key.shadow.map = null; } size(); } }
 }
 addEventListener('resize', size); document.addEventListener('visibilitychange', () => snd.pause(document.hidden));
 // lettering on the shirt and boards is repainted once the fonts have arrived
