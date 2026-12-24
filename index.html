@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>Cue in Goal: a 3D free-kick game</title>
+<meta name="description" content="A 3D free-kick game for the browser. Draw the path of the ball to bend it round the wall, then help Cue the cat make the save.">
+<link rel="canonical" href="https://khandokerhamidunnabi.github.io/cue-in-goal/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cue in Goal: a 3D free-kick game">
+<meta property="og:description" content="A 3D free-kick game for the browser. Draw the path of the ball to bend it round the wall, then help Cue the cat make the save.">
+<meta property="og:url" content="https://khandokerhamidunnabi.github.io/cue-in-goal/">
+<meta property="og:image" content="https://khandokerhamidunnabi.github.io/cue-in-goal/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,500..900&family=Figtree:wght@500;700&display=swap">
+<style>
+/* One night match, one palette in both themes: wet grass, deep green dark, cream shirts, coral. */
+:root{color-scheme:dark;--night:#06282b;--deep:#0a3a38;--cream:#fff3dc;--coral:#ff6a4d;--lemon:#ffe768;--ink:#0d1f1c;
+--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--night);color:var(--cream);font:500 16px/1.45 Figtree,system-ui,sans-serif}
+h1,h2,.big,.score b,.score td{font-family:Anybody,Figtree,system-ui,sans-serif}
+button{font:700 17px/1 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--coral);border:0;border-radius:12px;min-height:52px;padding:0 26px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:hover{background:#ff8166}button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid var(--lemon);outline-offset:3px}
+[hidden]{display:none!important}
+#view,#ink{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#ink{pointer-events:none}
+#edge{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 46%,transparent 55%,#021416a6)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="view" aria-label="Football pitch. Drag from the ball towards the goal to shoot."></canvas>
+<svg id="ink" aria-hidden="true"><path id="swipe" fill="none" stroke="#fff3dc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path id="demo" fill="none" stroke="#ffe768" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 16"/><circle id="finger" r="17" fill="#fff3dc" fill-opacity=".28" stroke="#fff3dc" stroke-width="3" visibility="hidden"/></svg>
+<div id="edge"></div>
+
+<style>
+.score{position:fixed;top:calc(12px + var(--t));left:50%;transform:translateX(-50%);background:#06282be0;border-radius:14px;padding:9px 16px 9px 18px;width:min(348px,calc(100vw - 132px))}
+.score table{border-collapse:collapse;width:100%}
+.score td{padding:3px 0;font-size:16px;font-weight:700;line-height:1.2;white-space:nowrap}
+.score td:first-child{overflow:hidden;text-overflow:ellipsis;max-width:0;width:50%}
+.score td:last-child{text-align:right;font-size:21px;font-weight:900;padding-left:12px}
+.pip{display:inline-block;width:11px;height:11px;border-radius:50%;margin-left:5px;border:2px solid #fff3dc66;vertical-align:1px}
+.pip.g{background:var(--cream);border-color:var(--cream)}
+.pip.x{border:0;border-radius:0;width:13px;height:13px;margin-right:-1px;vertical-align:0;background:var(--coral);clip-path:polygon(18% 0,50% 32%,82% 0,100% 18%,68% 50%,100% 82%,82% 100%,50% 68%,18% 100%,0 82%,32% 50%,0 18%)}
+.pip.now{border-color:var(--lemon)}
+.tools{position:fixed;top:calc(12px + var(--t));right:calc(12px + var(--r));display:flex;gap:8px}
+.tools button{min-height:44px;width:44px;padding:0;background:#06282be0;color:var(--cream);display:grid;place-items:center}
+.tools button:hover{background:var(--deep)}
+.tools svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#say{position:fixed;left:16px;right:16px;top:24%;text-align:center;pointer-events:none;opacity:0;transform:scale(.8);transition:opacity .16s,transform .28s cubic-bezier(.2,1.6,.4,1)}
+#say.on{opacity:1;transform:none}
+#say.quiet{top:calc(104px + var(--t))}#say.quiet .big{font-size:clamp(30px,5vw,46px);text-shadow:0 2px 0 #06282b,0 0 10px #06282b,0 0 24px #06282b}#say.quiet p{margin-top:4px;font-size:16px}
+#say .big{font-size:clamp(40px,11vw,92px);font-weight:900;font-stretch:125%;line-height:.98;text-shadow:0 4px 0 #06282b,0 0 34px #06282bcc;text-wrap:balance}
+#say p{margin:8px 0 0;font-size:18px;font-weight:700;text-shadow:0 1px 6px #06282b,0 0 14px #06282b}
+#hint{position:fixed;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);margin:0;background:#06282be0;border-radius:12px;padding:11px 18px;text-align:center;width:max-content;max-width:calc(100vw - 32px);pointer-events:none;text-wrap:balance}
+#replay{position:fixed;left:calc(18px + var(--l));bottom:calc(22px + var(--b));font:900 24px/1 Anybody,sans-serif;font-stretch:125%;color:var(--lemon);text-shadow:0 2px 8px #06282b;pointer-events:none}
+@media(max-width:560px){.score{left:calc(12px + var(--l));transform:none;width:calc(100vw - 134px);padding:8px 12px}.pip{width:9px;height:9px;margin-left:4px}.score td{font-size:14px}}
+@media(max-height:480px){#hint{left:calc(14px + var(--l));bottom:calc(14px + var(--b));transform:none;max-width:31vw;text-align:left;font-size:15px;padding:9px 14px}#say.quiet{top:calc(14px + var(--t));left:calc(16px + var(--l));right:auto;text-align:left;background:#06282be0;border-radius:12px;padding:9px 14px}#say.quiet .big{font-size:20px;text-shadow:none}#say.quiet p{font-size:14px}#say:not(.quiet){top:30%}#say:not(.quiet) .big{font-size:clamp(34px,7vw,60px)}}
+</style>
+<section class="score" id="score" aria-label="Score" hidden><table><tbody>
+<tr><td>Cue FC</td><td id="pa"></td><td id="sa">0</td></tr>
+<tr><td id="nb">Harbour Town</td><td id="pb"></td><td id="sb">0</td></tr></tbody></table></section>
+<div class="tools">
+<button id="snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path id="mute" d="M17 10l4 4m0-4l-4 4" visibility="hidden"/></svg></button>
+<button id="quit" aria-label="Leave the match" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div id="say" role="status" aria-live="polite"><div class="big" id="big"></div><p id="sub"></p></div>
+<p id="hint" hidden></p><div id="replay" hidden>Replay</div>
+
+<style>
+#card{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:20px;padding:calc(6vh + var(--t)) calc(6vw + var(--r)) calc(5vh + var(--b)) calc(6vw + var(--l));pointer-events:none}
+#card::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#04211fe8,#04211fb8 34%,transparent 62%)}
+#card>*{pointer-events:auto}
+#card h1{margin:0;font-size:clamp(46px,7.6vw,96px);font-weight:900;font-stretch:135%;line-height:.92;letter-spacing:-.02em;max-width:6.2em;text-wrap:balance;text-shadow:0 3px 24px #06282b99}
+#card p{margin:14px 0 0;font-size:18px;max-width:31ch;text-shadow:0 1px 10px #06282b}
+#acts{display:grid;gap:18px;justify-items:start}
+fieldset{border:0;margin:0;padding:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+legend{float:left;margin-right:10px;padding:0;font-weight:700;text-shadow:0 1px 8px #06282b}
+fieldset label{position:relative;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
+fieldset input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;width:100%;height:100%}
+fieldset i{width:30px;height:30px;border-radius:50%;border:3px solid #06282b;box-shadow:0 0 0 2px #fff3dc55}
+fieldset input:checked+i{box-shadow:0 0 0 4px var(--lemon)}
+fieldset input:focus-visible+i{outline:3px solid var(--cream);outline-offset:5px}
+#btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#go{min-height:60px;font-size:20px;padding:0 34px}#fin{background:#06282be0;color:var(--cream);min-height:52px}#fin:hover{background:var(--deep)}
+@media(max-width:700px) and (orientation:portrait){#card{padding-top:calc(74px + var(--t))}legend{float:none;width:100%;margin:0 0 2px}#acts,#btns,#btns button{width:100%}#card::before{background:linear-gradient(#04211fe0,#04211f8c 26%,transparent 44%,transparent 66%,#04211fd9 88%)}}
+@media(max-height:480px){#card{padding-top:calc(20px + var(--t));padding-bottom:calc(16px + var(--b))}#card h1{font-size:clamp(34px,6vw,56px)}#card p{margin-top:8px;font-size:16px}#acts{gap:10px}#go,#fin{min-height:48px}}
+</style>
+<main id="card"><div><h1 id="ttl">Cue in goal</h1><p id="txt">Five free kicks each. You bend them in, Cue keeps them out. Win three matches to lift the cup.</p></div>
+<div id="acts"><fieldset id="coats"><legend>Cue’s coat</legend></fieldset><div id="btns"><button id="go" disabled>Loading the pitch</button><button id="fin" hidden>Replay the final</button></div></div></main>
+
+<script src="three-0.149.0.min.js"></script>
+<script src="sim.js"></script>
+<script src="game.js"></script>
+</body></html>
